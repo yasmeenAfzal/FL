@@ -1,15 +1,15 @@
----
 # control
 control:
-  fed: '1'
-  num_users: '100'
-  frac: '0.1'
-  data_split_mode: 'iid'
-  model_split_mode: 'fix'
-  model_mode: 'a1'
-  norm: 'bn'
-  scale: '1'
-  mask: '1'
+  fed: 1               # 1 = federated learning enabled
+  num_users: 100
+  frac: 0.1
+  data_split_mode: iid
+  model_split_mode: fix
+  model_mode: a1
+  norm: bn
+  scale: 1
+  mask: 1
+
 # data
 data_name: CIFAR10
 subset: label
@@ -17,8 +17,8 @@ batch_size:
   train: 128
   test: 128
 shuffle:
-  train: True
-  test: False
+  train: true
+  test: false
 num_workers: 0
 model_name: resnet18
 metric_name:
@@ -28,11 +28,13 @@ metric_name:
   test:
     - Loss
     - Accuracy
+
 # optimizer
 optimizer_name: Adam
-lr: 3.0e-4
+lr: 0.0003
 momentum: 0.9
-weight_decay: 5.0e-4
+weight_decay: 0.0005
+
 # scheduler
 scheduler_name: None
 step_size: 1
@@ -40,9 +42,10 @@ milestones:
   - 100
   - 150
 patience: 10
-threshold: 1.0e-3
+threshold: 0.001
 factor: 0.5
-min_lr: 1.0e-4
+min_lr: 0.0001
+
 # experiment
 init_seed: 0
 num_experiments: 1
@@ -51,5 +54,6 @@ log_interval: 0.25
 device: cuda
 world_size: 1
 resume_mode: 0
+
 # other
 save_format: pdf

@@ -4,8 +4,14 @@ from abc import abstractmethod
 from torch.utils.data import Dataset
 from utils import check_exists, makedir_exist_ok, save, load
 from .utils import download_url, extract_file
+from torchtext.datasets import WikiText2 as LegacyWikiText2
+LegacyWikiText2.URL = (
+    'https://huggingface.co/datasets/wikitext/wikitext-2-v1/resolve/main/wikitext-2-v1.zip'
+)
+LegacyWikiText2.MD5 = None
+# ----------------------------------------------------------
 
-
+from torchtext.datasets import WikiText2 as TorchWikiText2
 class Vocab:
     def __init__(self):
         self.symbol_to_index = {u'<ukn>': 0, u'<eos>': 1}
@@ -131,38 +137,84 @@ class PennTreebank(LanguageModeling):
 
 class WikiText2(LanguageModeling):
     data_name = 'WikiText2'
-    file = [('https://s3.amazonaws.com/research.metamind.io/wikitext/wikitext-2-v1.zip', None)]
+    #file = [('https://s3.amazonaws.com/research.metamind.io/wikitext/wikitext-2-raw-v1.zip', None)]
 
     def __init__(self, root, split):
         super().__init__(root, split)
 
     def process(self):
-        if not check_exists(self.raw_folder):
-            self.download()
-        train_set, valid_set, test_set, meta = self.make_data()
+        train_raw, valid_raw, test_raw = self._load_with_torchtext()
+
+        # Build vocab
+        vocab = Vocab()
+        for line in train_raw:
+            for tok in line.split():
+                vocab.add(tok)
+         # Convert tokens to ids
+        train_tokens = [vocab.sentence_to_ids(line) for line in train_raw]
+        valid_tokens = [vocab.sentence_to_ids(line) for line in valid_raw]
+        test_tokens = [vocab.sentence_to_ids(line) for line in test_raw]
         save(train_set, os.path.join(self.processed_folder, 'train.pt'))
         save(valid_set, os.path.join(self.processed_folder, 'valid.pt'))
         save(test_set, os.path.join(self.processed_folder, 'test.pt'))
         save(meta, os.path.join(self.processed_folder, 'meta.pt'))
-        return
+    def _load_with_torchtext(self):
+        """
+        TorchText handles download, extraction, and returns iterators.
+        """
+        # legacy torchtext 0.6–0.9 API
+        from torchtext.data import Field
+        from torchtext.datasets import WikiText2
 
+        TEXT = Field(tokenize=str.split,
+                 init_token='<bos>',
+                 eos_token='<eos>',
+                 lower=True)
+
+        train_iter, valid_iter, test_iter = WikiText2.splits(TEXT)
+
+    # Build vocab first
+        TEXT.build_vocab(train_iter)
+
+    # Convert to raw lines
+        train_raw = [' '.join(example.text) for example in train_iter]
+        valid_raw = [' '.join(example.text) for example in valid_iter]
+        test_raw  = [' '.join(example.text) for example in test_iter]
+
+        return train_raw, valid_raw, test_raw
+    
+'''
     def download(self):
         makedir_exist_ok(self.raw_folder)
         for (url, md5) in self.file:
             filename = os.path.basename(url)
             download_url(url, self.raw_folder, filename, md5)
-            extract_file(os.path.join(self.raw_folder, filename))
+            zip_path = os.path.join(self.raw_folder, filename)
+            import zipfile
+            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+                zip_ref.extractall(self.raw_folder)
+            
+            # Remove read-only attributes
+            make_writable(self.raw_folder)
+
+            # Optional: remove the zip file after extraction
+            os.remove(zip_path)
+            
         return
 
     def make_data(self):
+        
         vocab = Vocab()
-        read_token(vocab, os.path.join(self.raw_folder, 'wikitext-2', 'wiki.train.tokens'))
-        read_token(vocab, os.path.join(self.raw_folder, 'wikitext-2', 'wiki.train.tokens'))
-        train_token = make_token(vocab, os.path.join(self.raw_folder, 'wikitext-2', 'wiki.train.tokens'))
-        valid_token = make_token(vocab, os.path.join(self.raw_folder, 'wikitext-2', 'wiki.valid.tokens'))
-        test_token = make_token(vocab, os.path.join(self.raw_folder, 'wikitext-2', 'wiki.test.tokens'))
+        folder = os.path.join(self.raw_folder, 'wikitext-2-raw')  # corrected folder
+        read_token(vocab, os.path.join(folder, 'wiki.train.tokens'))
+        read_token(vocab, os.path.join(folder, 'wiki.valid.tokens'))
+        train_token = make_token(vocab, os.path.join(self.raw_folder, 'wikitext-2-raw-v1', 'raw', 'wiki.train.tokens'))
+        valid_token = make_token(vocab, os.path.join(self.raw_folder, 'wikitext-2-raw-v1', 'raw', 'wiki.valid.tokens'))
+        test_token = make_token(vocab, os.path.join(self.raw_folder, 'wikitext-2-raw-v1', 'raw', 'wiki.test.tokens'))
+
         return train_token, valid_token, test_token, vocab
 
+    '''
 
 class WikiText103(LanguageModeling):
     data_name = 'WikiText103'

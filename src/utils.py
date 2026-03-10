@@ -122,7 +122,7 @@ def process_control():
     cfg['scale'] = bool(int(cfg['control']['scale']))
     cfg['mask'] = bool(int(cfg['control']['mask']))
     cfg['global_model_mode'] = cfg['model_mode'][0]
-    cfg['global_model_rate'] = cfg['model_split_rate'][cfg['global_model_mode']]
+    cfg['global_model_rate'] = 1.0
     model_mode = cfg['model_mode'].split('-')
     if cfg['model_split_mode'] == 'dynamic':
         mode_rate, proportion = [], []
@@ -212,6 +212,15 @@ def process_control():
             raise ValueError('Not valid data_split_mode')
     else:
         raise ValueError('Not valid dataset')
+
+    # override optimizer hyperparams from CLI if provided
+    if cfg.get('client_lr') is not None:
+        cfg['lr'] = cfg['client_lr']
+    if cfg.get('client_momentum') is not None:
+        cfg['momentum'] = cfg['client_momentum']
+    if cfg.get('client_weight_decay') is not None:
+        cfg['weight_decay'] = cfg['client_weight_decay']
+
     return
 
 

@@ -109,7 +109,7 @@ def non_iid(dataset, num_users, label_split=None):
             data_split[i].extend(label_idx_split[label_i].pop(idx))
     return data_split, label_split
 
-
+'''
 def make_data_loader(dataset):
     data_loader = {}
     for k in dataset:
@@ -117,6 +117,29 @@ def make_data_loader(dataset):
                                                      batch_size=cfg['batch_size'][k], pin_memory=True,
                                                      num_workers=cfg['num_workers'], collate_fn=input_collate)
     return data_loader
+'''
+
+def make_data_loader(dataset, num_workers=None, pin_memory=True):
+    """
+    GPU‑optimized DataLoader creator.
+    Allows overriding num_workers and pin_memory from training code.
+    Falls back to cfg['num_workers'] if not provided.
+    """
+    if num_workers is None:
+        num_workers = cfg.get('num_workers', 0)
+
+    data_loader = {}
+    for k in dataset:
+        data_loader[k] = torch.utils.data.DataLoader(
+            dataset=dataset[k],
+            shuffle=cfg['shuffle'][k],
+            batch_size=cfg['batch_size'][k],
+            pin_memory=pin_memory,
+            num_workers=num_workers,
+            collate_fn=input_collate
+        )
+    return data_loader
+
 
 
 class SplitDataset(Dataset):
